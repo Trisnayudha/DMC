@@ -30,8 +30,8 @@ class TampungFileReader
     const REQUIRED = ['email', 'name', 'company_name'];
 
     const DATE_FORMATS = [
+        'd, F Y H:i', 'd, F Y H:i:s', 'd, F Y', 'd F Y H:i', 'd F Y',
         'Y-m-d H:i:s', 'Y-m-d H:i', 'Y-m-d',
-        'd,F Y H:i', 'd, F Y H:i', 'd F Y H:i', 'd,F Y', 'd, F Y', 'd F Y',
         'd/m/Y H:i', 'd/m/Y', 'd-m-Y H:i', 'd-m-Y',
     ];
 
@@ -165,7 +165,8 @@ class TampungFileReader
         if (is_numeric($value)) {
             $date = Carbon::instance(ExcelDate::excelToDateTimeObject((float) $value));
         } else {
-            $text = $this->text($value);
+            // "24,November 2022" / "24 , November 2022" → "24, November 2022"
+            $text = preg_replace('/\s*,\s*/', ', ', $this->text($value));
             foreach (self::DATE_FORMATS as $format) {
                 $parsed = \DateTime::createFromFormat('!' . $format, $text);
                 $errors = \DateTime::getLastErrors();

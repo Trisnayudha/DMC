@@ -21,7 +21,7 @@ class MemberImportTampungTemplate implements FromArray, WithHeadings, WithStyles
     ];
 
     const NOTES = [
-        'A' => 'Required. Format: YYYY-MM-DD HH:MM (e.g. 2023-06-07 15:51). Used as the member verification date and member ID date.',
+        'A' => 'Required. Format: DD, Month YYYY HH:MM (e.g. 24, November 2022 09:00). Used as the member verification date and member ID date.',
         'B' => 'Required. Full name.',
         'C' => 'Required. One email per cell. Used to check whether the person already exists.',
         'D' => 'Optional, digits only (62, 65, 86 ...). Empty = 62 (Indonesia).',
@@ -42,7 +42,7 @@ class MemberImportTampungTemplate implements FromArray, WithHeadings, WithStyles
     public function array(): array
     {
         return [
-            ['2023-06-07 15:51', 'John Doe', 'john.doe@example.com', '62', '081234567890', 'Example Mining Indonesia', 'Procurement Manager', 'Coal Mining', 'Subscribed'],
+            ['24, November 2022 09:00', 'John Doe', 'john.doe@example.com', '62', '081234567890', 'Example Mining Indonesia', 'Procurement Manager', 'Coal Mining', 'Subscribed'],
         ];
     }
 
