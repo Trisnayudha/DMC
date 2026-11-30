@@ -72,6 +72,7 @@
     @include('admin.users.partials._modal_logs')
     @include('admin.users.partials._modal_import')
     @include('admin.users.partials._modal_bulk_two_step_import')
+    @include('admin.users.partials._modal_tampung_import')
     @include('admin.users.partials._modal_deactivate')
     @include('admin.member_follow_ups.partials._modal_flag')
     @include('admin.users.partials._modal_registration_breakdown')

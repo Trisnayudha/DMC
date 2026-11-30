@@ -609,6 +609,15 @@ Route::prefix('admin')->middleware(['cms_auth'])->group(function () {
     Route::post('users/{id}/toggle-two-step', [UsersController::class, 'toggleTwoStep'])->name('users.toggle_two_step');
     Route::get('users/bulk-two-step-import/template', [UsersController::class, 'bulkTwoStepImportTemplate'])->name('users.bulk_two_step_import.template');
     Route::post('users/bulk-two-step-import', [UsersController::class, 'bulkTwoStepImport'])->name('users.bulk_two_step_import');
+    // One-off: Import from Data Tampung (upload → preview → chunked commit)
+    Route::get('users/tampung-import/template', [App\Http\Controllers\Admin\MemberTampungImportController::class, 'template'])->name('users.tampung_import.template');
+    Route::post('users/tampung-import', [App\Http\Controllers\Admin\MemberTampungImportController::class, 'upload'])->name('users.tampung_import.upload');
+    Route::get('users/tampung-import/{token}', [App\Http\Controllers\Admin\MemberTampungImportController::class, 'preview'])->where('token', '[0-9a-f\-]{36}')->name('users.tampung_import.preview');
+    Route::post('users/tampung-import/{token}/commit', [App\Http\Controllers\Admin\MemberTampungImportController::class, 'commit'])->where('token', '[0-9a-f\-]{36}')->name('users.tampung_import.commit');
+    Route::get('users/tampung-import/{token}/report', [App\Http\Controllers\Admin\MemberTampungImportController::class, 'report'])->where('token', '[0-9a-f\-]{36}')->name('users.tampung_import.report');
+    Route::get('users/tampung-import/{token}/revert', [App\Http\Controllers\Admin\MemberTampungImportController::class, 'revert'])->where('token', '[0-9a-f\-]{36}')->name('users.tampung_import.revert');
+    Route::get('users/tampung-import/{token}/revert/plan', [App\Http\Controllers\Admin\MemberTampungImportController::class, 'revertPlan'])->where('token', '[0-9a-f\-]{36}')->name('users.tampung_import.revert_plan');
+    Route::post('users/tampung-import/{token}/revert', [App\Http\Controllers\Admin\MemberTampungImportController::class, 'revertRun'])->where('token', '[0-9a-f\-]{36}')->name('users.tampung_import.revert_run');
     Route::get('users/edit-logs', [UsersController::class, 'editLogs'])->name('admin.user_edit_logs');
     Route::get('users/mailchimp-count', [UsersController::class, 'mailchimpContactCount'])->name('users.mailchimp.count');
     Route::get('users/data', [UsersController::class, 'usersData'])->name('users.data');
