@@ -28,7 +28,7 @@ class MemberImportTampungTemplate implements FromArray, WithHeadings, WithStyles
         'E' => 'Strongly recommended. This column is formatted as Text - keep it that way so the leading 0 is not lost. One number per cell (e.g. 081234567890 or +6281234567890).',
         'F' => 'Required. If the name is identical to an already-verified company, the verified company details are copied automatically - so use the exact company name.',
         'G' => 'Optional.',
-        'H' => 'Optional, free text. Only kept as a hint for company verification.',
+        'H' => 'Optional. Use the exact Company Database category name (e.g. Distributor & Channel Partner) so it is preselected when the company is verified. Other text is only kept as a hint. Ignored when the company matches a verified company.',
         'I' => 'Optional, for reference only. Every imported email is subscribed to Mailchimp unless the contact has unsubscribed.',
     ];
 

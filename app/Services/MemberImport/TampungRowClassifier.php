@@ -5,6 +5,7 @@ namespace App\Services\MemberImport;
 use App\Models\Company\CompanyModel;
 use App\Models\Profiles\ProfileModel;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Read-only: decides what the import would do with each row, by matching
@@ -43,11 +44,15 @@ class TampungRowClassifier
     /** @var array<string, CompanyModel> */
     private $verifiedCompanies = [];
 
+    /** @var array<string, string> lowercase name => official active master category name */
+    private $masterCategories = [];
+
     public function classify(array $rows): array
     {
         $this->loadUsersByEmail($rows);
         $this->loadUsersByPhone($rows);
         $this->loadVerifiedCompanies($rows);
+        $this->loadMasterCategories();
 
         $seenEmails = [];
         $seenPhones = [];
@@ -55,6 +60,8 @@ class TampungRowClassifier
         foreach ($rows as &$row) {
             $row['email_user'] = null;
             $row['company_template'] = $this->verifiedCompanies[self::companyKey($row['company_name'])] ?? null;
+            // File category is used only when it is exactly an active master category.
+            $row['category_master'] = $this->masterCategories[self::companyKey($row['category_company'])] ?? null;
 
             [$row['status'], $note] = $this->decide($row, $seenEmails, $seenPhones);
             if ($note) {
@@ -129,6 +136,14 @@ class TampungRowClassifier
         }
 
         return [self::NEW, null];
+    }
+
+    private function loadMasterCategories(): void
+    {
+        $this->masterCategories = [];
+        foreach (DB::table('company_categories')->where('is_active', true)->pluck('name') as $name) {
+            $this->masterCategories[self::companyKey($name)] = $name;
+        }
     }
 
     private function loadUsersByEmail(array $rows): void

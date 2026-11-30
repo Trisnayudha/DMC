@@ -12,6 +12,7 @@
                         <th>Phone (saved as)</th>
                         <th>Company</th>
                         <th>Company Match</th>
+                        <th>Category</th>
                         <th>Job Title</th>
                         <th>Date Register</th>
                         <th>Existing User</th>
@@ -45,6 +46,19 @@
                                     {{ $template->company_name }}
                                 @else
                                     <span class="badge badge-light">New (unverified)</span>
+                                @endif
+                            </td>
+                            <td>
+                                @if ($template)
+                                    {{ $template->company_category ?: '–' }} <small class="text-muted">(from verified)</small>
+                                @elseif ($row['category_master'])
+                                    {{ $row['category_master'] }}
+                                @elseif ($row['category_company'] !== '')
+                                    <span class="text-muted" title="Not a master category: saved only as a hint (Company Other); pick the category when verifying the company.">
+                                        {{ $row['category_company'] }} <small>(not in master)</small>
+                                    </span>
+                                @else
+                                    &ndash;
                                 @endif
                             </td>
                             <td>{{ $row['job_title'] }}</td>

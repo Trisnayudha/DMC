@@ -198,8 +198,12 @@ class TampungRowImporter
         }
 
         $company->company_name = $row['company_name'];
-        if ($row['category_company'] !== '' && trim((string) $company->company_other) === '' && trim((string) $company->company_category) === '') {
-            // Free-text category from the source file: kept as a hint for whoever verifies the company.
+        $hasCategory = trim((string) $company->company_category) !== '';
+        if (!$hasCategory && !empty($row['category_master'])) {
+            // Exactly an active master category: preselected when the company is verified.
+            $company->company_category = $row['category_master'];
+        } elseif (!$hasCategory && $row['category_company'] !== '' && trim((string) $company->company_other) === '') {
+            // Free-text category not in the master: kept only as a hint for whoever verifies the company.
             $company->company_other = $row['category_company'];
         }
         $company->save();
