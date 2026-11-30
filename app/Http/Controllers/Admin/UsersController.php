@@ -499,6 +499,8 @@ class UsersController extends Controller
                         } elseif ($source === 'linkedin') {
                             // 'Linkedin' + 'd/linkedin' (tracking link) — see normalizeSourceKey().
                             $q->where('users.source', 'like', '%linkedin%');
+                        } elseif ($source === 'data_tampung') {
+                            $q->where(DB::raw('LOWER(TRIM(users.source))'), 'data tampung');
                         } else {
                             $q->where(DB::raw('LOWER(TRIM(users.source))'), strtolower($source));
                         }
@@ -1293,6 +1295,8 @@ class UsersController extends Controller
             'instagram' => ['label' => 'Instagram', 'color' => '#e1306c', 'icon' => 'fab fa-instagram'],
             'dmc_event' => ['label' => 'DMC Event', 'color' => '#f6a92f', 'icon' => 'fas fa-calendar-alt'],
             'partner'   => ['label' => 'Partnership Event', 'color' => '#36b9cc', 'icon' => 'fas fa-handshake'],
+            // Members migrated by the one-off "Import from Data Tampung" (source = 'Data Tampung').
+            'data_tampung' => ['label' => 'Data Tampung', 'color' => '#858796', 'icon' => 'fas fa-inbox'],
         ];
     }
 
@@ -1329,6 +1333,10 @@ class UsersController extends Controller
         // 'd/linkedin' (tracking link) dan 'Linkedin' = channel yang sama.
         if (strpos($key, 'linkedin') !== false) {
             return 'linkedin';
+        }
+
+        if ($key === 'data tampung') {
+            return 'data_tampung';
         }
 
         $map = $this->sourceColorMap();

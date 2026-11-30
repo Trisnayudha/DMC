@@ -21,7 +21,8 @@ use Illuminate\Support\Facades\Log;
  */
 class TampungRowImporter
 {
-    const SOURCE = 'Data Import';
+    /** Bucketed as 'data_tampung' by UsersController::normalizeSourceKey(). */
+    const SOURCE = 'Data Tampung';
 
     /** @var MemberVerificationService */
     private $verification;
