@@ -78,13 +78,14 @@ class FormMemberController extends Controller
 
         if ($userByEmail && !$this->isProvisionalUser($userByEmail)) {
             return redirect()->back()
-                ->withErrors(['email' => 'This email is already registered. Please log in.'])
+                ->withErrors(['email' => \App\Http\Controllers\API\AuthController::MSG_EMAIL_REGISTERED])
                 ->withInput();
         }
 
-        if ($profileByPhone && !is_null(optional($profileByPhone->user)->verify_phone)) {
+        $phoneOwner = optional($profileByPhone)->user;
+        if ($phoneOwner && ($phoneOwner->isActiveMember() || !is_null($phoneOwner->verify_phone))) {
             return redirect()->back()
-                ->withErrors(['phone' => 'This phone number is already registered.'])
+                ->withErrors(['phone' => \App\Http\Controllers\API\AuthController::MSG_PHONE_REGISTERED])
                 ->withInput();
         }
 
@@ -166,6 +167,11 @@ class FormMemberController extends Controller
 
     protected function isProvisionalUser(User $user): bool
     {
+        // An active member is never provisional (admin approval leaves the OTP flags null).
+        if ($user->isActiveMember()) {
+            return false;
+        }
+
         return empty($user->password) || is_null($user->verify_email) || is_null($user->verify_phone);
     }
     public function check_email(Request $request)

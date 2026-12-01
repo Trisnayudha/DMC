@@ -35,6 +35,12 @@ use Svg\Tag\Rect;
 
 class AuthController extends Controller
 {
+    // Shown when someone registers with an email / phone that already belongs
+    // to a member — many active members have no password yet, so point them
+    // to "Forgot Password" to set one.
+    const MSG_EMAIL_REGISTERED = 'This email is already registered as a member. Please log in, or use "Forgot Password" to set your password.';
+    const MSG_PHONE_REGISTERED = 'This phone number is already registered as a member. Please log in, or use "Forgot Password" to set your password.';
+
     private $user;
 
     public function __construct(UserService $user)
@@ -291,7 +297,8 @@ Your verification code (OTP) ' . $otp;
 
         if ($user) {
             // User exists but verify_email is still null → allow to continue
-            if (is_null($user->verify_email)) {
+            // (never for an active member — admin approval leaves verify_email null)
+            if (!$user->isActiveMember() && is_null($user->verify_email)) {
                 return response()->json([
                     'status' => 200,
                     'message' => 'Next (email not yet verified)',
@@ -299,18 +306,18 @@ Your verification code (OTP) ' . $otp;
                 ]);
             }
 
-            // Already verified
+            // Already verified / active member
             return response()->json([
                 'status' => 422,
-                'message' => 'This email is already registered as a member',
-                'payload' => ['email' => 'This email is already registered as a member']
+                'message' => self::MSG_EMAIL_REGISTERED,
+                'payload' => ['email' => self::MSG_EMAIL_REGISTERED, 'fullphone' => '']
             ]);
         }
 
         if ($profile) {
             // Profile exists but related user has not verified phone yet
             $relatedUser = $profile->user ?? null;
-            if ($relatedUser && is_null($relatedUser->verify_phone)) {
+            if ($relatedUser && !$relatedUser->isActiveMember() && is_null($relatedUser->verify_phone)) {
                 return response()->json([
                     'status' => 200,
                     'message' => 'Next (phone not yet verified)',
@@ -320,8 +327,8 @@ Your verification code (OTP) ' . $otp;
 
             return response()->json([
                 'status' => 422,
-                'message' => 'This phone number is already registered as a member',
-                'payload' => ['fullphone' => 'This phone number is already registered as a member']
+                'message' => self::MSG_PHONE_REGISTERED,
+                'payload' => ['email' => '', 'fullphone' => self::MSG_PHONE_REGISTERED]
             ]);
         }
 
@@ -409,7 +416,7 @@ Your verification code (OTP) ' . $otp;
             ]);
         }
 
-        if ($profileByPhone && !is_null(optional($profileByPhone->user)->verify_phone)) {
+        if ($this->phoneBelongsToRegisteredUser($profileByPhone)) {
             return response()->json([
                 'status'  => 422,
                 'message' => 'This phone number is already registered. Please log in or use the "Forgot Password" option.',
@@ -549,19 +556,19 @@ Your verification code (OTP) ' . $otp;
         if ($userByEmail && !$this->isProvisionalUser($userByEmail)) {
             return response()->json([
                 'status'  => 422,
-                'message' => 'This email is already registered.',
-                'payload' => ['field' => 'email'],
+                'message' => self::MSG_EMAIL_REGISTERED,
+                'payload' => ['field' => 'email', 'action' => 'LOGIN_OR_FORGOT'],
             ]);
         }
 
         $profileByPhone = ProfileModel::where(function ($q) use ($phone, $fullphone) {
             $q->where('phone', $phone)->orWhere('fullphone', $fullphone);
         })->first();
-        if ($profileByPhone && !is_null(optional($profileByPhone->user)->verify_phone)) {
+        if ($this->phoneBelongsToRegisteredUser($profileByPhone)) {
             return response()->json([
                 'status'  => 422,
-                'message' => 'This phone number is already registered.',
-                'payload' => ['field' => 'phone'],
+                'message' => self::MSG_PHONE_REGISTERED,
+                'payload' => ['field' => 'phone', 'action' => 'LOGIN_OR_FORGOT'],
             ]);
         }
 
@@ -1188,8 +1195,25 @@ Your verification code (OTP) ' . $otp;
 
     protected function isProvisionalUser(\App\Models\User $u): bool
     {
-        // Considered provisional if password is not set OR no verification of any kind exists
+        // An active member is never provisional, whatever the OTP flags say
+        // (admin approval leaves verify_email / verify_phone null).
+        if ($u->isActiveMember()) {
+            return false;
+        }
+
+        // Otherwise provisional if password is not set OR no verification of any kind exists
         return (empty($u->password) || is_null($u->verify_email) || is_null($u->verify_phone));
+    }
+
+    /**
+     * Phone number already belongs to an account that must not be taken over:
+     * an active member, or an account that verified this phone via OTP.
+     */
+    protected function phoneBelongsToRegisteredUser(?ProfileModel $profile): bool
+    {
+        $owner = optional($profile)->user;
+
+        return $owner && ($owner->isActiveMember() || !is_null($owner->verify_phone));
     }
 
     /**

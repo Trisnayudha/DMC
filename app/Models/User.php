@@ -107,6 +107,17 @@ class User extends Authenticatable
         }
     }
 
+    /**
+     * An approved member (admin verified). Registration endpoints must never
+     * treat this user as a provisional account — verify_email / verify_phone
+     * are OTP flags only and stay null after admin approval, so they cannot be
+     * used to tell whether someone is already a member.
+     */
+    public function isActiveMember(): bool
+    {
+        return $this->status_member === 'active';
+    }
+
     public function profile()
     {
         return $this->hasOne(\App\Models\Profiles\ProfileModel::class, 'users_id', 'id');
