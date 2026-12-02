@@ -31,10 +31,21 @@ class SponsorAnnualReportController extends Controller
             $renewedSponsors = collect();
         }
 
-        $expiryForecast = $this->expiryForecast($year);
-        $this->applyFollowUpStatus($expiryForecast);
-        $this->attachFollowupLog($expiryForecast, $year);
-        $this->attachRenewalStep($expiryForecast);
+        $expiryForecast = $this->buildExpiryForecast($year);
+
+        // The 30-Day Priority Contracts section has its own year switcher (expiry_year)
+        // so the team can prepare next year's renewals without changing the rest of
+        // the report (cards, pending tab, charts stay on $year).
+        $priorityYears  = $this->priorityYears();
+        $expiryYear     = (int) $request->get('expiry_year', $year);
+        if (!$priorityYears->contains($expiryYear)) {
+            $expiryYear = $year;
+        }
+        $priorityForecast = $expiryYear === $year ? $expiryForecast : $this->buildExpiryForecast($expiryYear);
+
+        // Info only (shown as a note in the Priority Contracts header): active sponsors
+        // whose contract ended before the selected year with no decision yet.
+        $priorityCarryOver = $this->carryOverContracts($expiryYear);
 
         [$monthlyStats, $monthlyDetails] = $this->monthlyActivity($year);
 
@@ -51,8 +62,11 @@ class SponsorAnnualReportController extends Controller
             'monthlyStats'       => $monthlyStats,
             'monthlyDetails'     => $monthlyDetails,
             'packageBreakdown'   => $this->packageBreakdown($year),
-            'expiryForecast'     => $expiryForecast,
-            'peakExpiryMonth'    => $this->peakExpiryMonth($expiryForecast),
+            'expiryYear'         => $expiryYear,
+            'priorityYears'      => $priorityYears,
+            'expiryForecast'     => $priorityForecast,
+            'carryOver'          => $priorityCarryOver,
+            'peakExpiryMonth'    => $this->peakExpiryMonth($priorityForecast),
             'pendingRenewals'    => $pendingRenewals,
             'headcount'          => $this->sponsorHeadcount($year),
             'dashboardCards'     => $this->dashboardCards($year, $pendingRenewals),
@@ -250,6 +264,67 @@ class SponsorAnnualReportController extends Controller
     }
 
     /**
+     * Expiry forecast for one year, enriched with follow-up status, follow-up log
+     * and renewal step.
+     */
+    private function buildExpiryForecast(int $year): Collection
+    {
+        $forecast = $this->expiryForecast($year);
+        $this->applyFollowUpStatus($forecast);
+        $this->attachFollowupLog($forecast, $year);
+        $this->attachRenewalStep($forecast);
+
+        return $forecast;
+    }
+
+    /**
+     * Carry-over into $year: for each published sponsor, its latest contract that
+     * ended before $year, kept only while still pending (no successor contract and
+     * no not-renewed record). Example for 2027: contracts ending Dec 2026 still
+     * awaiting, or ending earlier in 2026 with no confirmation yet.
+     */
+    private function carryOverContracts(int $year): Collection
+    {
+        $latest = SponsorRenewal::with(['sponsor', 'sponsor.firstPic'])
+            ->where('renewal_status', 'renewed')
+            ->whereNotNull('contract_end')
+            ->where('contract_end', '<', $year . '-01')
+            ->whereHas('sponsor', fn($q) => $q->where('status', 'publish'))
+            ->get()
+            ->groupBy('sponsor_id')
+            ->map(fn($g) => $g->sortBy('contract_end')->last())
+            ->sortBy('contract_end')
+            ->values();
+
+        // Same enrichment as the forecast, which expects month-grouped collections.
+        $wrapped = collect([0 => $latest]);
+        $this->applyFollowUpStatus($wrapped);
+        $this->attachFollowupLog($wrapped, $year);
+        $this->attachRenewalStep($wrapped);
+
+        return $latest->where('followup_status', 'pending')->values();
+    }
+
+    /**
+     * Years selectable in the Priority Contracts switcher: every year that has a
+     * renewed contract ending in it, always including this year and next year.
+     */
+    private function priorityYears(): Collection
+    {
+        $years = SponsorRenewal::where('renewal_status', 'renewed')
+            ->whereNotNull('contract_end')
+            ->selectRaw('DISTINCT LEFT(contract_end, 4) AS y')
+            ->pluck('y')
+            ->map(fn($y) => (int) $y)
+            ->filter(fn($y) => $y >= 2000);
+
+        return $years->merge([now()->year, now()->year + 1])
+            ->unique()
+            ->sort()
+            ->values();
+    }
+
+    /**
      * Kontrak yang habis di tahun terpilih, dikelompokkan per bulan (1-12).
      */
     private function expiryForecast(int $year): Collection
@@ -327,8 +402,11 @@ class SponsorAnnualReportController extends Controller
             return;
         }
 
+        // Load a 3-year window (carry-over contracts ended last year; a Dec contract
+        // can be followed up in January with next year's renewal_year);
+        // followupsForCycle() picks the right ones per contract.
         $logs = SponsorFollowup::whereIn('sponsor_id', $sponsorIds)
-            ->where('renewal_year', $year)
+            ->whereIn('renewal_year', [$year - 1, $year, $year + 1])
             ->ofType(SponsorFollowup::TYPE_RENEWAL)
             ->with('creator:id,name')
             ->orderBy('followed_up_at')
@@ -336,9 +414,9 @@ class SponsorAnnualReportController extends Controller
             ->get()
             ->groupBy('sponsor_id');
 
-        $expiryForecast->each(function ($group) use ($logs) {
-            $group->each(function ($er) use ($logs) {
-                $f = $logs->get($er->sponsor_id, collect());
+        $expiryForecast->each(function ($group) use ($logs, $year) {
+            $group->each(function ($er) use ($logs, $year) {
+                $f = $this->followupsForCycle($logs->get($er->sponsor_id, collect()), $er, $year);
                 $er->followup_count  = $f->count();
                 $er->first_followup  = $f->first();
                 $er->last_followup   = $f->last();
@@ -346,6 +424,27 @@ class SponsorAnnualReportController extends Controller
                 $er->confirmed_followup = $f->where('confirmed_renewal', true)->last();
             });
         });
+    }
+
+    /**
+     * Follow-ups that belong to the renewal cycle of one expiring contract, using
+     * the same year rule as the renewal form lookup in attachRenewalStep():
+     * renewal_year = year the contract ends, or the year the next contract starts.
+     * Follow-ups dated by date alone are not used: a late follow-up for the previous
+     * cycle (e.g. recorded after this contract already started) must not show here.
+     */
+    private function followupsForCycle(Collection $followups, $er, int $year): Collection
+    {
+        if (!$er->contract_end) {
+            return $followups->where('renewal_year', $year)->values();
+        }
+
+        $endYear  = (int) substr($er->contract_end, 0, 4);
+        $nextYear = (int) Carbon::createFromFormat('Y-m', $er->contract_end)->addMonth()->format('Y');
+
+        return $followups
+            ->filter(fn($f) => in_array((int) $f->renewal_year, [$endYear, $nextYear], true))
+            ->values();
     }
 
     /**
@@ -439,22 +538,8 @@ class SponsorAnnualReportController extends Controller
             ->sortBy('contract_end')
             ->values();
 
-        $followups = SponsorFollowup::whereIn('sponsor_id', $pending->pluck('sponsor_id')->unique())
-            ->where('renewal_year', $year)
-            ->ofType(SponsorFollowup::TYPE_RENEWAL)
-            ->with('creator:id,name')
-            ->orderBy('followed_up_at')
-            ->orderBy('id')
-            ->get()
-            ->groupBy('sponsor_id');
-
-        $pending->each(function ($p) use ($followups) {
-            $f = $followups->get($p->sponsor_id, collect());
-            $p->followup_count = $f->count();
-            $p->last_followup  = $f->last();
-            $p->confirmed_followup = $f->where('confirmed_renewal', true)->last();
-        });
-
+        // followup_count / last_followup / confirmed_followup are already attached
+        // per contract cycle by attachFollowupLog().
         return $pending;
     }
 

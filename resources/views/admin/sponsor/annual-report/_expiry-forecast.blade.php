@@ -8,9 +8,9 @@
                 $maxExpiry = $expiryForecast->isNotEmpty() ? $expiryForecast->map(fn($g) => $g->count())->max() : 1;
 
                 // Split: months already passed vs remaining (only meaningful for the current year)
-                if ($year == now()->year) {
+                if ($expiryYear == now()->year) {
                     $firstUpcomingMonth = (int) now()->month;
-                } elseif ($year < now()->year) {
+                } elseif ($expiryYear < now()->year) {
                     $firstUpcomingMonth = 13; // whole year has passed
                 } else {
                     $firstUpcomingMonth = 1;  // future year: everything still upcoming
@@ -24,7 +24,22 @@
                 // Card yang otomatis terbuka saat halaman dimuat: bulan berjalan kalau
                 // report ini untuk tahun sekarang, kalau bukan (tahun lalu/depan) fallback
                 // ke peak month seperti sebelumnya.
-                $defaultOpenMonth = ($year == now()->year) ? $firstUpcomingMonth : $peakExpiryMonth;
+                $defaultOpenMonth = ($expiryYear == now()->year) ? $firstUpcomingMonth : $peakExpiryMonth;
+
+                // Year switcher for this section only (expiry_year); other filters are kept.
+                $priorityYearUrl = function ($y) {
+                    return route('sponsors.annual-report', array_merge(request()->except('expiry_year'), ['expiry_year' => $y])) . '#priorityContracts';
+                };
+                $prevExpiryYear = $priorityYears->filter(fn ($y) => $y < $expiryYear)->last();
+                $nextExpiryYear = $priorityYears->first(fn ($y) => $y > $expiryYear);
+
+                // Info note: contracts that ended before this year with no decision yet.
+                // One row per company (name left, end month right). Bootstrap's tooltip
+                // sanitizer strips inline style, so layout comes from classes (see <style>).
+                $carryOverList = $carryOver->map(function ($er) {
+                    return "<div class='co-tip-row'><span>" . e($er->sponsor ? $er->sponsor->name : '—') . "</span>"
+                        . "<span class='co-tip-date'>ended " . \Carbon\Carbon::createFromFormat('Y-m', $er->contract_end)->format('M Y') . "</span></div>";
+                })->implode('');
             @endphp
 
             <div class="card" id="priorityContracts" style="border-top: 3px solid #f39c12;">
@@ -32,9 +47,32 @@
                     <div>
                         <h4 class="mb-0">
                             <i class="fas fa-calendar-times mr-2" style="color:#f39c12;"></i>
-                            30-Day Priority Contracts — {{ $year }}
+                            30-Day Priority Contracts — {{ $expiryYear }}
                         </h4>
-                        <small class="text-muted">Contracts that expire during {{ $year }} — these sponsors will need follow-up for renewal</small>
+                        <small class="text-muted">Contracts that expire during {{ $expiryYear }} — these sponsors will need follow-up for renewal</small>
+                        <div class="d-flex align-items-center mt-2" style="gap:6px;">
+                            <a href="{{ $prevExpiryYear ? $priorityYearUrl($prevExpiryYear) : '#' }}"
+                               class="btn btn-sm btn-outline-warning {{ $prevExpiryYear ? '' : 'disabled' }}"
+                               data-toggle="tooltip" title="Previous year">
+                                <i class="fas fa-chevron-left"></i>
+                            </a>
+                            <select class="form-control form-control-sm" style="width:auto;min-width:90px;"
+                                    onchange="window.location.href = this.value;">
+                                @foreach($priorityYears as $py)
+                                    <option value="{{ $priorityYearUrl($py) }}" {{ $py == $expiryYear ? 'selected' : '' }}>
+                                        {{ $py }}{{ $py == now()->year ? ' (this year)' : ($py == now()->year + 1 ? ' (next year)' : '') }}
+                                    </option>
+                                @endforeach
+                            </select>
+                            <a href="{{ $nextExpiryYear ? $priorityYearUrl($nextExpiryYear) : '#' }}"
+                               class="btn btn-sm btn-outline-warning {{ $nextExpiryYear ? '' : 'disabled' }}"
+                               data-toggle="tooltip" title="Next year">
+                                <i class="fas fa-chevron-right"></i>
+                            </a>
+                            @if($expiryYear != $year)
+                                <a href="{{ $priorityYearUrl($year) }}" style="font-size:11px;" class="ml-1">Back to {{ $year }}</a>
+                            @endif
+                        </div>
                     </div>
                     <div class="text-right">
                         @if($peakExpiryMonth)
@@ -46,6 +84,20 @@
                         @endif
                         <div style="font-size:12px;color:#888;margin-top:2px;">
                             Total expiring: <strong>{{ $totalExpiring }}</strong>
+                            @if($carryOver->isNotEmpty())
+                                <span style="color:#bbb;">·</span>
+                                Carried over from {{ $expiryYear - 1 }}: <strong style="color:#fc544b;">{{ $carryOver->count() }}</strong>
+                                <i class="fas fa-info-circle ml-1" style="color:#6777ef;cursor:help;"
+                                   data-toggle="tooltip" data-html="true" data-placement="bottom"
+                                   data-template="<div class='tooltip carryover-tooltip' role='tooltip'><div class='arrow'></div><div class='tooltip-inner'></div></div>"
+                                   title="<div class='co-tip-head'>Contracts ended before {{ $expiryYear }} with no decision yet</div>{{ $carryOverList }}"></i>
+                                <style>
+                                    .carryover-tooltip .tooltip-inner { max-width: 520px; text-align: left; padding: 10px 14px; }
+                                    .carryover-tooltip .co-tip-head { font-weight: 700; margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px solid rgba(255,255,255,.25); }
+                                    .carryover-tooltip .co-tip-row { display: flex; justify-content: space-between; gap: 24px; white-space: nowrap; padding: 3px 0; }
+                                    .carryover-tooltip .co-tip-date { color: #fac56a; }
+                                </style>
+                            @endif
                             @if($passedExpiring > 0 && $upcomingExpiring > 0)
                                 <span style="color:#bbb;">·</span>
                                 Passed: <strong>{{ $passedExpiring }}</strong>
@@ -114,7 +166,7 @@
                     <div style="background:#fffbf0;padding:10px 20px 8px;display:flex;align-items:center;gap:12px;">
                         <span style="font-weight:700;font-size:14px;color:#8a4a00;">
                             <i class="fas fa-calendar-alt mr-1" style="color:#f39c12;"></i>
-                            {{ $monthNames[$m] }} {{ $year }}
+                            {{ $monthNames[$m] }} {{ $expiryYear }}
                         </span>
                         @if($mSponsorsForSlot->isNotEmpty())
                             <span style="font-size:12px;color:#aaa;">{{ $mSponsorsForSlot->count() }} contract{{ $mSponsorsForSlot->count() != 1 ? 's' : '' }} expiring</span>
@@ -125,7 +177,7 @@
                                 // Urgency label based on the month position relative to the current month
                                 if ($m < $firstUpcomingMonth) {
                                     $fuOpenLabel = 'pending'; $fuOpenColor = '#fc544b'; $fuOpenBg = '#fde8e8'; $fuOpenIcon = 'fas fa-exclamation-triangle';
-                                } elseif ($m == $firstUpcomingMonth && $year == now()->year) {
+                                } elseif ($m == $firstUpcomingMonth && $expiryYear == now()->year) {
                                     $fuOpenLabel = 'awaiting'; $fuOpenColor = '#8a4a00'; $fuOpenBg = '#fde3aa'; $fuOpenIcon = 'fas fa-hourglass-half';
                                 } else {
                                     $fuOpenLabel = 'upcoming'; $fuOpenColor = '#6c757d'; $fuOpenBg = '#f0f1f5'; $fuOpenIcon = 'fas fa-clock';
@@ -337,10 +389,14 @@
                                                 $exNextEnd   = $er->contract_end ? \Carbon\Carbon::createFromFormat('Y-m', $er->contract_end)->addMonths(12)->format('Y-m') : '';
                                             @endphp
                                             <div class="d-flex" style="gap:4px;">
+                                                {{-- Contracts ending in a future year open the Renewal Process
+                                                     on that year, so the form/follow-ups match this cycle. --}}
+                                                @php $exEndYear = $er->contract_end ? (int) substr($er->contract_end, 0, 4) : null; @endphp
                                                 <button class="btn btn-sm action-icon-btn followup-btn"
                                                     style="background:#f39c12;color:#fff;"
                                                     data-id="{{ $er->sponsor_id }}"
                                                     data-name="{{ $er->sponsor ? $er->sponsor->name : '' }}"
+                                                    @if($exEndYear && $exEndYear > now()->year) data-year="{{ $exEndYear }}" @endif
                                                     data-toggle="tooltip" title="{{ $canManageSponsors ? 'Renewal Follow-up' : 'Generate Renewal Form' }}">
                                                     <i class="fas fa-phone-volume"></i>
                                                 </button>
@@ -425,7 +481,7 @@
                     @else
                     <div class="text-center py-4 text-muted">
                         <i class="fas fa-calendar-check fa-lg mb-2 d-block" style="opacity:.3;"></i>
-                        <span style="font-size:13px;">No contracts expiring in {{ $monthNames[$m] }} {{ $year }}</span>
+                        <span style="font-size:13px;">No contracts expiring in {{ $monthNames[$m] }} {{ $expiryYear }}</span>
                     </div>
                     @endif
                 </div>
@@ -435,7 +491,7 @@
                 @else
                 <div class="card-body text-center py-5 text-muted">
                     <i class="fas fa-calendar-check fa-2x mb-3 d-block" style="opacity:.3;"></i>
-                    No contracts expiring in {{ $year }}.
+                    No contracts expiring in {{ $expiryYear }}.
                 </div>
                 @endif
             </div>
