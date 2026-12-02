@@ -202,7 +202,9 @@
             // Auto-prefill dari renewal form yang sudah di-generate (biar tidak double input).
             // Nilai tetap bisa diedit kalau ada penggantian. KMK dari form diutamakan;
             // kalau belum ada form, baru pakai kurs live.
-            $.get('/admin/sponsors/' + sponsorId + '/renewal-form/latest', { year: year }, function(res) {
+            // renewal_year = the new contract's start year (Dec contracts renew into next year).
+            var formYear = parseInt(String($(this).data('contract-start') || '').substr(0, 4), 10) || year;
+            $.get('/admin/sponsors/' + sponsorId + '/renewal-form/latest', { year: formYear }, function(res) {
                 var f = res.form;
                 if (f && f.kmk_rate) {
                     $('#modalKmkRate').val(f.kmk_rate).attr('placeholder', '');

@@ -160,6 +160,7 @@
                                                     style="background:#f39c12;color:#fff;"
                                                     data-id="{{ $p->sponsor_id }}"
                                                     data-name="{{ $p->sponsor ? $p->sponsor->name : '' }}"
+                                                    data-year="{{ \App\Services\Sponsors\RenewalPeriod::cycleYear($p->contract_end) }}"
                                                     data-toggle="tooltip" title="{{ $canManageSponsors ? 'Renewal Follow-up' : 'Generate Renewal Form' }}">
                                                     <i class="fas fa-phone-volume"></i>
                                                 </button>

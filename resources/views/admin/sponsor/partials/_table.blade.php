@@ -316,6 +316,9 @@
                                                 style="background:#f39c12;color:#fff;"
                                                 data-id="{{ $post->id }}"
                                                 data-name="{{ $post->name }}"
+                                                {{-- Next renewal cycle (Dec contracts → next year), capped at next year
+                                                     so already-renewed sponsors open on their new contract's cycle. --}}
+                                                data-year="{{ min(\App\Services\Sponsors\RenewalPeriod::cycleYear($post->contract_end), now()->year + 1) }}"
                                                 data-toggle="tooltip" title="Renewal Follow-up">
                                                 <i class="fas fa-phone-volume"></i>
                                             </button>

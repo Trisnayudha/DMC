@@ -389,14 +389,13 @@
                                                 $exNextEnd   = $er->contract_end ? \Carbon\Carbon::createFromFormat('Y-m', $er->contract_end)->addMonths(12)->format('Y-m') : '';
                                             @endphp
                                             <div class="d-flex" style="gap:4px;">
-                                                {{-- Contracts ending in a future year open the Renewal Process
-                                                     on that year, so the form/follow-ups match this cycle. --}}
-                                                @php $exEndYear = $er->contract_end ? (int) substr($er->contract_end, 0, 4) : null; @endphp
+                                                {{-- Open the Renewal Process on the next contract's start year
+                                                     (Dec contracts renew into next year), so the form/follow-ups match this cycle. --}}
                                                 <button class="btn btn-sm action-icon-btn followup-btn"
                                                     style="background:#f39c12;color:#fff;"
                                                     data-id="{{ $er->sponsor_id }}"
                                                     data-name="{{ $er->sponsor ? $er->sponsor->name : '' }}"
-                                                    @if($exEndYear && $exEndYear > now()->year) data-year="{{ $exEndYear }}" @endif
+                                                    data-year="{{ \App\Services\Sponsors\RenewalPeriod::cycleYear($er->contract_end) }}"
                                                     data-toggle="tooltip" title="{{ $canManageSponsors ? 'Renewal Follow-up' : 'Generate Renewal Form' }}">
                                                     <i class="fas fa-phone-volume"></i>
                                                 </button>

@@ -41,6 +41,28 @@ class RenewalPeriod
         return ['current' => $current, 'renewal' => $next];
     }
 
+    /**
+     * renewal_year for the cycle that follows a contract ending in $contractEnd ("Y-m"):
+     * the year the next contract starts, i.e. contract_end + 1 month. A Dec 2026 contract
+     * renews into 2027; an Oct 2026 contract renews into 2026 (Nov 2026 start). Never
+     * earlier than the current year, so long-expired contracts default to this year.
+     */
+    public static function cycleYear(?string $contractEnd): int
+    {
+        $year = (int) now()->year;
+
+        try {
+            if ($contractEnd) {
+                $next = (int) Carbon::createFromFormat('Y-m', $contractEnd)->startOfMonth()->addMonth()->year;
+                return max($next, $year);
+            }
+        } catch (\Throwable $e) {
+            // unrecognised contract format: fall back to the current year
+        }
+
+        return $year;
+    }
+
     /** Periode 12 bulan mulai sebulan setelah $contractEnd ("Y-m"). */
     private static function nextAfter(?string $contractEnd): array
     {

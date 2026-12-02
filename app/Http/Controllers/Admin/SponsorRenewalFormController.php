@@ -307,11 +307,20 @@ class SponsorRenewalFormController extends Controller
             ? $validated['form_number']
             : SponsorRenewalForm::generateFormNumber((int) $validated['renewal_year']);
 
-        $numberTaken = SponsorRenewalForm::where('form_number', $formNumber)
+        $holder = SponsorRenewalForm::where('form_number', $formNumber)
             ->when($existing, fn ($q) => $q->where('id', '!=', $existing->id))
-            ->exists();
+            ->first();
 
-        if ($numberTaken) {
+        // Same sponsor's form saved under the wrong year (e.g. a Dec contract saved as 2026
+        // instead of 2027): move it to the requested year instead of rejecting the number.
+        $movedFromYear = null;
+        if ($holder && !$existing && (int) $holder->sponsor_id === (int) $sponsor->id) {
+            $movedFromYear = (int) $holder->renewal_year;
+            $existing = $holder;
+            $holder = null;
+        }
+
+        if ($holder) {
             return response()->json([
                 'success' => false,
                 'message' => 'Renewal form number "' . $formNumber . '" is already in use.',
@@ -321,7 +330,11 @@ class SponsorRenewalFormController extends Controller
         // Snapshot sebelum disimpan: dipakai untuk daftar "Changes in this update" di email.
         $billingBefore = $this->billingSnapshot($sponsor);
 
-        $form = DB::transaction(function () use ($sponsor, $validated, $existing, $formNumber) {
+        $form = DB::transaction(function () use ($sponsor, $validated, $existing, $formNumber, $movedFromYear) {
+            if ($movedFromYear !== null) {
+                $this->moveFormToYear($existing, $movedFromYear, (int) $validated['renewal_year']);
+            }
+
             $form = SponsorRenewalForm::updateOrCreate(
                 ['sponsor_id' => $sponsor->id, 'renewal_year' => $validated['renewal_year']],
                 [
@@ -372,6 +385,21 @@ class SponsorRenewalFormController extends Controller
                 : 'Renewal form ' . $formNumber . ' for ' . $sponsor->name . ' generated successfully.',
             'form_number' => $formNumber,
         ]);
+    }
+
+    /**
+     * Re-year a renewal form together with its renewal follow-ups, so the follow-up
+     * cycle stays attached to the form. Invoice follow-ups belong to the contract and stay.
+     */
+    private function moveFormToYear(SponsorRenewalForm $form, int $fromYear, int $toYear): void
+    {
+        SponsorFollowup::where('sponsor_id', $form->sponsor_id)
+            ->where('renewal_year', $fromYear)
+            ->ofType(SponsorFollowup::TYPE_RENEWAL)
+            ->update(['renewal_year' => $toYear]);
+
+        $form->renewal_year = $toYear;
+        $form->save();
     }
 
     /** Field renewal form yang ditampilkan di daftar perubahan email, dengan label-nya. */
