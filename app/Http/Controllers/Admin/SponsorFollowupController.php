@@ -8,6 +8,7 @@ use App\Models\Sponsors\SponsorFollowup;
 use App\Models\Sponsors\SponsorRenewal;
 use App\Models\Sponsors\SponsorRenewalForm;
 use App\Services\Sponsors\RenewalConfirmedFinanceNotifier;
+use App\Services\Sponsors\RenewalPeriod;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 
@@ -38,6 +39,8 @@ class SponsorFollowupController extends Controller
             'renewalForms' => $this->renewalFormRows($sponsor),
             'invoices'     => $this->invoiceRows($sponsor),
             'billing'      => $this->billingRow($sponsor),
+            // Contract period per renewal year, shown under the Renewal Year field.
+            'periods'      => (object) RenewalPeriod::periodsFor($sponsor),
         ]);
     }
 

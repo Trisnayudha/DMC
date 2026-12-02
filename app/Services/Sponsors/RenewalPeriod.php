@@ -42,6 +42,40 @@ class RenewalPeriod
     }
 
     /**
+     * Contract period per renewal_year for the Renewal Process modal:
+     * [year => ['start' => 'Y-m', 'end' => 'Y-m', 'confirmed' => bool]].
+     * confirmed = a renewed contract exists for that year; otherwise the period is
+     * proposed as the 12 months after the previous year's contract (or the sponsor's
+     * current contract). Years whose proposed start falls in another year are skipped.
+     */
+    public static function periodsFor(Sponsor $sponsor): array
+    {
+        $byYear = SponsorRenewal::where('sponsor_id', $sponsor->id)
+            ->where('renewal_status', 'renewed')
+            ->orderByDesc('id')
+            ->get(['renewal_year', 'contract_start', 'contract_end'])
+            ->unique('renewal_year')
+            ->keyBy('renewal_year');
+
+        $periods = [];
+        foreach ($byYear as $year => $row) {
+            $periods[(int) $year] = ['start' => $row->contract_start, 'end' => $row->contract_end, 'confirmed' => true];
+        }
+
+        $ends = $byYear->pluck('contract_end')->push($sponsor->contract_end)->filter()->unique();
+        foreach ($ends as $end) {
+            [$start, $stop] = self::nextAfter($end);
+            $year = $start ? (int) substr($start, 0, 4) : null;
+            if ($year && !isset($periods[$year])) {
+                $periods[$year] = ['start' => $start, 'end' => $stop, 'confirmed' => false];
+            }
+        }
+
+        ksort($periods);
+        return $periods;
+    }
+
+    /**
      * renewal_year for the cycle that follows a contract ending in $contractEnd ("Y-m"):
      * the year the next contract starts, i.e. contract_end + 1 month. A Dec 2026 contract
      * renews into 2027; an Oct 2026 contract renews into 2026 (Nov 2026 start). Never

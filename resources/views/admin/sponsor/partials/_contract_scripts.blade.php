@@ -311,6 +311,7 @@
         // ══ Renewal Process: Step 1 Generate Renewal Form → Step 2 Follow-up ══
         var followupData        = []; // all follow-ups for the open sponsor
         var renewalFormData     = []; // all renewal forms for the open sponsor
+        var periodData          = {}; // contract period per renewal year {year: {start, end, confirmed}}
         var invoiceData         = []; // invoiced renewed contracts per year {renewal_year, invoice_number, invoice_date, invoice_sent_date, paid_date}
         var billingData         = null; // billing contact {name, title, email, phone, from_pic} for the open sponsor
         var sponsorOptionsData  = []; // {id, name, last_amount_usd, last_amount_idr}
@@ -640,10 +641,36 @@
         }
 
         // Toggle Step 1 / Step 2 based on whether a renewal form exists for the year
+        // "Y-m" → "Jan 2027"
+        function formatYm(ym) {
+            var m = /^(\d{4})-(\d{2})$/.exec(ym || '');
+            if (!m) return ym || '—';
+            var names = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+            return names[parseInt(m[2], 10) - 1] + ' ' + m[1];
+        }
+
+        // Start & end period under the Renewal Year field (from RenewalPeriod::periodsFor).
+        function renderRenewalPeriod(year) {
+            var p = periodData[year];
+            var $box = $('#renewalPeriodInfo');
+            if (!p) {
+                $box.html('<span class="text-muted"><i class="fas fa-info-circle mr-1"></i>No contract period found for ' + year + '.</span>');
+                return;
+            }
+            var badge = p.confirmed
+                ? '<span class="badge badge-success ml-1">Confirmed contract</span>'
+                : '<span class="badge badge-light ml-1" style="border:1px solid #ddd;">Proposed</span>';
+            $box.html(
+                '<div><span class="text-muted">Start Period:</span> <strong>' + formatYm(p.start) + '</strong></div>' +
+                '<div><span class="text-muted">End Period:</span> <strong>' + formatYm(p.end) + '</strong>' + badge + '</div>'
+            );
+        }
+
         function refreshRenewalUI() {
             var year = rfCurrentYear();
             var form = rfFormForYear(year);
             var yearFollowups = followupsFor(year, 'renewal');
+            renderRenewalPeriod(year);
             renderInvoiceStep(year);
 
             if (form) {
@@ -669,9 +696,12 @@
                 renewalFormData = res.renewalForms || [];
                 invoiceData     = res.invoices || [];
                 billingData     = res.billing || null;
+                periodData      = res.periods || {};
                 refreshRenewalUI();
             }).fail(function() {
                 followupData = [];
+                periodData = {};
+                $('#renewalPeriodInfo').empty();
                 renewalFormData = [];
                 invoiceData = [];
                 billingData = null;

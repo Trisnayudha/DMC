@@ -207,6 +207,11 @@
                         <input type="number" id="renewalYear" class="form-control" min="2020" max="2100" value="{{ now()->year }}">
                     </div>
                 </div>
+                {{-- Contract period for the selected year (filled by renderRenewalPeriod) --}}
+                <div class="form-group row mb-3" style="margin-top:-8px;">
+                    <div class="col-sm-4"></div>
+                    <div class="col-sm-8" id="renewalPeriodInfo" style="font-size:12px;"></div>
+                </div>
 
                 {{-- ═══ STEP 1 — Renewal Form ═══ --}}
                 <div class="mb-4">
