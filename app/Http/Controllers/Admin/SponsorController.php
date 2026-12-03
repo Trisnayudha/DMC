@@ -28,6 +28,7 @@ use Illuminate\Support\Facades\Storage;
 use App\Helpers\WhatsappApi;
 use App\Helpers\ScrapeHelper;
 use App\Services\Sponsors\NewSponsorFinanceNotifier;
+use App\Services\Sponsors\NotRenewedSponsorFinanceNotifier;
 use App\Services\Sponsors\RenewalPipelineStage;
 use App\Services\Sponsors\SponsorBenefitService;
 use App\Support\QrCode;
@@ -911,13 +912,13 @@ class SponsorController extends Controller
             ], 422);
         }
 
-        DB::transaction(function () use ($sponsor, $validated) {
+        $renewal = DB::transaction(function () use ($sponsor, $validated) {
             // Kontrak berjalan tidak lagi aktif karena sponsor berhenti.
             SponsorRenewal::where('sponsor_id', $sponsor->id)
                 ->where('is_current', 1)
                 ->get()->each->update(['is_current' => 0]);
 
-            SponsorRenewal::create([
+            $renewal = SponsorRenewal::create([
                 'sponsor_id'     => $sponsor->id,
                 'renewal_year'   => $validated['renewal_year'],
                 'contract_start' => $validated['contract_start'],
@@ -934,7 +935,12 @@ class SponsorController extends Controller
             // Auto-draft: sembunyikan sponsor dari daftar aktif (status=publish).
             $sponsor->status = 'draft';
             $sponsor->save();
+
+            return $renewal;
         });
+
+        // Beri tahu finance (Selma) supaya tidak menerbitkan invoice untuk periode ini.
+        NotRenewedSponsorFinanceNotifier::send($sponsor, $renewal);
 
         return response()->json([
             'success' => true,
