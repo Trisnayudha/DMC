@@ -51,6 +51,8 @@ return [
         'wa_template' => ['Template', 'Marketing Team', 'whatsapp/template', 'file-alt', ['WhatsappTemplateController'], 'Whatsapp'],
         'wa_blasting' => ['Blasting', 'Marketing Team', 'whatsapp/blasting', 'paper-plane', ['WhatsappBlastingController'], 'Whatsapp'],
         'wa_sender' => ['Sender', 'Marketing Team', 'whatsapp/sender', 'comment', ['WhatsappSenderController'], 'Whatsapp'],
+        // GA4 report of djakarta-miningclub.com (read-only, no DB writes).
+        'website_analytics' => ['Website Analytics', 'Marketing Team', 'website-analytics', 'chart-area', ['WebsiteAnalyticsController']],
         // Secretariat Team
         'sponsors' => ['Sponsors', 'Secretariat Team', 'sponsors', 'handshake', ['SponsorController', 'SponsorBenefitController', 'SponsorExportController', 'SponsorPhotosVideosActivityController', 'SocialMediaEngagementController', 'SponsorAddressController', 'SponsorAdvertisingController', 'SponsorRepresentativeController', 'SponsorCountRepresentativeController', 'SponsorContactDirectoryController', 'SponsorContractHistoryController', 'SponsorRenewalFormController', 'SponsorFollowupController', 'SponsorLogController']],
         'sponsor_annual_report' => ['Renewal Status', 'Secretariat Team', 'sponsors/annual-report', 'chart-bar', ['SponsorAnnualReportController']],
@@ -90,6 +92,7 @@ return [
         'Event' => ['events', 'event_sponsors', 'event_categories', 'event_tickets', 'event_conferences', 'event_highlights', 'event_schedules', 'event_speakers', 'event_rundown', 'event_questions', 'event_surveys', 'partnership_events'],
         'Content' => ['news', 'news_categories', 'program', 'digital_editions', 'videos'],
         'Campaign & Communication' => ['advertisement', 'marketing_ads', 'emails', 'notifications', 'wa_campaign', 'wa_database', 'wa_template', 'wa_blasting', 'wa_sender'],
+        'Analytics' => ['website_analytics'],
         'Sponsor & Scholarship' => ['sponsors', 'interviews', 'scholarship'],
         'Finance' => ['payments', 'finance_invoices', 'sponsor_annual_report'],
         'System' => ['edit_logs', 'quick_search', 'cms_users', 'users_log', 'ngrok'],
@@ -182,7 +185,7 @@ return [
     'team_defaults' => [
         'member_team' => ['member_intake', 'members', 'member_followups', 'leads', 'event_registrants', 'inquiries', 'master_database', 'quick_search', 'company_database', 'event_conversions', 'mailchimp', 'events', 'partnership_events'],
         'event_team' => ['events', 'event_sponsors', 'event_categories', 'event_tickets', 'event_conferences', 'event_highlights', 'event_schedules', 'event_speakers', 'event_rundown', 'partnership_events', 'event_conversions', 'lucky_draw_items', 'lucky_draw_entries'],
-        'marketing_team' => ['news', 'news_categories', 'program', 'digital_editions', 'videos', 'advertisement', 'marketing_ads', 'emails', 'notifications', 'wa_campaign', 'wa_database', 'wa_template', 'wa_blasting', 'wa_sender'],
+        'marketing_team' => ['news', 'news_categories', 'program', 'digital_editions', 'videos', 'advertisement', 'marketing_ads', 'emails', 'notifications', 'wa_campaign', 'wa_database', 'wa_template', 'wa_blasting', 'wa_sender', 'website_analytics'],
         'secretariat_team' => ['sponsors', 'sponsor_annual_report', 'scholarship'],
         'finance_team' => ['payments', 'finance_invoices', 'sponsor_annual_report'],
     ],

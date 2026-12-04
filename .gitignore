@@ -5,6 +5,7 @@
 /vendor
 .env
 .env.backup
+/key
 .phpunit.result.cache
 docker-compose.override.yml
 Homestead.json

@@ -301,6 +301,8 @@ Route::prefix('admin')->middleware(['cms_auth'])->group(function () {
     Route::get('event-surveys', [\App\Http\Controllers\Admin\EventSurveyResponseController::class, 'index'])->name('admin.event-surveys.index');
     Route::get('event-surveys/export', [\App\Http\Controllers\Admin\EventSurveyResponseController::class, 'export'])->name('admin.event-surveys.export');
     Route::get('event-surveys/{eventSurvey}', [\App\Http\Controllers\Admin\EventSurveyResponseController::class, 'show'])->whereNumber('eventSurvey')->name('admin.event-surveys.show');
+    // Website Analytics (GA4 report of djakarta-miningclub.com, read-only).
+    Route::get('website-analytics', [\App\Http\Controllers\Admin\WebsiteAnalyticsController::class, 'index'])->name('admin.website-analytics.index');
 
     //Notification
     Route::get('notification', [NotificationController::class, 'index'])->name('notification');

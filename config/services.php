@@ -38,4 +38,13 @@ return [
         'since' => env('LEAD_REMINDER_SINCE'),
     ],
 
+    // Website Analytics menu (App\Services\Analytics\GoogleAnalyticsService) reads GA4 through the
+    // Data API with a service account. credentials_path = absolute path to the JSON key, kept in
+    // the git-ignored /key folder; never commit it. The service account needs Viewer access on the
+    // GA4 property. Left blank, the page shows a "data could not be loaded" notice instead.
+    'google_analytics' => [
+        'property_id' => env('GA4_PROPERTY_ID', '347837471'),
+        'credentials_path' => env('GA4_CREDENTIALS_PATH'),
+    ],
+
 ];
