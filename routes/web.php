@@ -74,6 +74,7 @@ use App\Http\Controllers\DmcMemberSurveyController;
 use App\Http\Controllers\MemberSurveyDraftController;
 use App\Http\Controllers\EditorUploadController;
 use App\Http\Controllers\SponsorSurveyController;
+use App\Http\Controllers\SponsorSurveyDraftController;
 use App\Http\Controllers\SurveyController;
 use App\Http\Controllers\TestController;
 use Illuminate\Http\Request;
@@ -107,9 +108,7 @@ Route::get('survey/indonesia-energy-market-briefing-2026', function () {
 });
 Route::get('survey-member', [DmcMemberSurveyController::class, 'show'])->name('survey.member');
 
-Route::get('survey-sponsor', function () {
-    return view('survey.sponsor');
-});
+Route::get('survey-sponsor', [SponsorSurveyController::class, 'show'])->name('survey.sponsor');
 
 Route::post('/survey/the-71st-djakarta-mining-club-networking-event', [SurveyController::class, 'store'])->name('survey.store');
 Route::get('/survey/the-71st-djakarta-mining-club-networking-event', function () {
@@ -119,6 +118,7 @@ Route::post('/survey-member', [DmcMemberSurveyController::class, 'store'])->name
 Route::post('/survey-member/draft', [MemberSurveyDraftController::class, 'store'])->middleware('throttle:60,1')->name('survey.member.draft');
 // web.php
 Route::post('/survey/sponsor', [SponsorSurveyController::class, 'store'])->name('survey.dmc.store');
+Route::post('/survey-sponsor/draft', [SponsorSurveyDraftController::class, 'store'])->middleware('throttle:60,1')->name('survey.sponsor.draft');
 
 Route::get('/business-card', function () {
     return view('business-card');
