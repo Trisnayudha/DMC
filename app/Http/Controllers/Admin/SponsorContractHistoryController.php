@@ -75,11 +75,20 @@ class SponsorContractHistoryController extends Controller
 
         // PPh 23 diisi sebagai nominal IDR (bisa dikoreksi finance); persennya diturunkan
         // dari Amount IDR sebelum VAT, dipakai buat hitungan sisi USD.
+        // Form tanpa field PPh 23 (Edit Confirmed Renewal) tidak boleh menghapus nilai tersimpan.
+        $keepPph = !$request->has('pph23_amount');
+        if ($keepPph) {
+            $validated['pph23_amount'] = $renewal->pph23_amount;
+        }
         $pphAmount = isset($validated['pph23_amount']) && (float) $validated['pph23_amount'] > 0
             ? (float) $validated['pph23_amount'] : null;
         $amountIdr = (float) ($validated['amount_idr'] ?? 0);
         $validated['pph23_amount']  = $pphAmount;
         $validated['pph23_percent'] = ($pphAmount && $amountIdr > 0) ? round($pphAmount / $amountIdr * 100, 2) : 0;
+        if ($keepPph && !$pphAmount) {
+            // Data lama yang cuma punya persen: biarkan apa adanya.
+            unset($validated['pph23_amount'], $validated['pph23_percent']);
+        }
 
         // Kolom baru (migration 2026_10_30_140000/150000/160000, 2026_11_02_120000) di-skip kalau belum dijalankan.
         foreach (['invoice_sent_date', 'vat_percent', 'pph23_percent', 'pph23_amount'] as $column) {

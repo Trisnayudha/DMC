@@ -18,9 +18,15 @@
     </style>
 
     <script>
+        // Naik tiap modal kontrak dibuka; response AJAX milik modal sebelumnya diabaikan
+        // supaya nilainya tidak masuk ke sponsor lain.
+        var contractModalSeq = 0;
+
         function fetchKmkRate() {
+            var seq = contractModalSeq;
             $('#modalKmkRate').val('').attr('placeholder', 'Loading...');
             $.get('/admin/sponsors/kmk-rate', function(res) {
+                if (seq !== contractModalSeq) return;
                 if (res.success && res.rate) {
                     $('#modalKmkRate').val(res.rate);
                     autoFillIdr();
@@ -97,14 +103,13 @@
         $('#modalKmkRate').on('change', updateModalVatInfo);
         $('#btnRefreshKmkRate').on('click', fetchKmkRate);
 
-        // Mode lihat saja untuk modal Renew Contract (sponsor yang sudah renewed):
-        // semua field dikunci & tombol submit disembunyikan supaya tidak bikin kontrak dobel.
-        function setRenewModalReadonly(readonly) {
-            var $form = $('#updateContractForm');
-            $form.find('input:not([type=hidden]), select, textarea').prop('disabled', readonly);
-            $('#btnRefreshKmkRate').toggle(!readonly);
-            $form.find('button[type=submit]').toggle(!readonly);
-            $('#updateContractModalLabel').text(readonly ? 'Confirmed Renewal (view only)' : 'Renew Contract');
+        // Modal yang sama dipakai untuk renew (renewalId kosong → kontrak baru) dan edit
+        // kontrak yang sudah dikonfirmasi (renewalId terisi → update record itu, tidak dobel).
+        function setContractModalMode(renewalId) {
+            contractModalSeq++;
+            $('#modalRenewalId').val(renewalId || '');
+            $('#updateContractModalLabel').text(renewalId ? 'Edit Confirmed Renewal' : 'Renew Contract');
+            $('#updateContractSubmitText').text(renewalId ? 'Save Changes' : 'Renew Contract');
         }
 
         // Nilai yang berasal dari renewal form (KMK, amount, VAT, Quotation Number) dikunci
@@ -123,13 +128,15 @@
         $(document).on('click', '.view-contract-btn', function(e) {
             e.preventDefault();
             var d = $(this).data();
+            setContractModalMode(d.renewalId);
+            var seq = contractModalSeq;
             lockRenewalFormFields(false);
-            setRenewModalReadonly(true);
+            $('#modalKmkHint').text('Only used to calculate Amount IDR — not saved on the contract');
             $('#modalSponsorId').val(d.sponsorId);
             $('#modalContractStart').val(d.contractStart || '');
             $('#modalContractEnd').val(d.contractEnd || '');
-            $('#modalPackage').val(d.package || 'silver');
-            $('#modalRenewalType').val(d.renewalType || 'renewal');
+            $('#modalPackage').val(d.package || '');
+            $('#modalRenewalType').val(d.renewalType || '');
             $('#modalAmountUsd').val(d.amountUsd !== '' && d.amountUsd != null ? parseFloat(d.amountUsd) : '');
             setIdrValue(d.amountIdr || '');
             $('#modalQuotationNumber').val(d.quotationNumber || '').attr('placeholder', '');
@@ -147,6 +154,7 @@
 
             // KMK rate tidak disimpan di kontrak — ambil dari renewal form tahun yang sama.
             $.get('/admin/sponsors/' + d.sponsorId + '/renewal-form/latest', { year: d.renewalYear }, function(res) {
+                if (seq !== contractModalSeq) return;
                 var f = res.form;
                 if (!f) return;
                 if (f.kmk_rate) $('#modalKmkRate').val(f.kmk_rate);
@@ -154,6 +162,7 @@
                 // pakai VAT dari renewal form-nya.
                 if (!(parseFloat(d.vatPercent) > 0) && parseFloat(f.vat_percent) > 0) {
                     setModalVat(f.vat_percent);
+                    $('#modalVatHint').text('Prefilled from renewal form ' + (f.form_number || '') + ' — click Save Changes to keep it.');
                 }
                 updateModalVatInfo();
             });
@@ -162,7 +171,8 @@
         // Open Update Contract modal
         $(document).on('click', '.update-contract-btn', function(e) {
             e.preventDefault();
-            setRenewModalReadonly(false);
+            setContractModalMode(null);
+            var seq = contractModalSeq;
             lockRenewalFormFields(false);
             var year = new Date().getFullYear();
             var sponsorId = $(this).data('sponsor-id');
@@ -189,7 +199,7 @@
 
             // Fetch suggested quotation number (placeholder saja)
             $.get('/admin/sponsors/next-quotation-number', { year: year }, function(res) {
-                if (res.next) {
+                if (seq === contractModalSeq && res.next) {
                     $('#modalQuotationNumber').attr('placeholder', res.next);
                     if (!$('#quotationNumberHint').text()) {
                         $('#quotationNumberHint').text('Suggested: ' + res.next + ' (leave blank for auto)');
@@ -205,6 +215,7 @@
             // renewal_year = the new contract's start year (Dec contracts renew into next year).
             var formYear = parseInt(String($(this).data('contract-start') || '').substr(0, 4), 10) || year;
             $.get('/admin/sponsors/' + sponsorId + '/renewal-form/latest', { year: formYear }, function(res) {
+                if (seq !== contractModalSeq) return;
                 var f = res.form;
                 if (f && f.kmk_rate) {
                     $('#modalKmkRate').val(f.kmk_rate).attr('placeholder', '');
@@ -229,6 +240,7 @@
                     lockRenewalFormFields(true);
                 }
             }).fail(function() {
+                if (seq !== contractModalSeq) return;
                 fetchKmkRate();
             });
         });
@@ -237,13 +249,16 @@
         $('#updateContractForm').on('submit', function(e) {
             e.preventDefault();
             let sponsorId = $('#modalSponsorId').val();
+            let renewalId = $('#modalRenewalId').val();
             // Select yang di-disable (VAT terkunci) nggak ikut serialize — enable sebentar.
             let $lockedVat = $('#modalVatPercent:disabled').prop('disabled', false);
             let formData = $(this).serialize();
             $lockedVat.prop('disabled', true);
             $.ajax({
-                url: '/admin/sponsors/' + sponsorId + '/update-contract',
-                method: 'POST',
+                url: renewalId
+                    ? '/admin/sponsors/contract-history/' + renewalId
+                    : '/admin/sponsors/' + sponsorId + '/update-contract',
+                method: renewalId ? 'PATCH' : 'POST',
                 data: formData,
                 success: function(response) {
                     if (response.success) {

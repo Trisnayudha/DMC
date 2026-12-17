@@ -14,6 +14,7 @@
                 </div>
                 <div class="modal-body">
                     <input type="hidden" id="modalSponsorId" name="sponsor_id" value="">
+                    <input type="hidden" id="modalRenewalId" value="">
                     <div class="row">
                         <div class="col-md-6">
                             <div class="form-group">
@@ -158,7 +159,7 @@
                             </div>
                         </div>
                     </div>
-                    <small class="text-muted d-block mb-3">Invoice not issued, sent or paid yet? Leave the fields blank — they can be filled in later via Contract History.</small>
+                    <small class="text-muted d-block mb-3">Invoice not issued, sent or paid yet? Leave the fields blank — they can be filled in later from Renewal Status (Edit Confirmed Renewal).</small>
                     <div class="form-group">
                         <label>Notes / Final Confirmation</label>
                         <textarea name="notes" id="modalNotes" class="form-control" rows="2" placeholder="e.g. Confirmed - Gold Sponsorship USD 3.500"></textarea>
@@ -166,7 +167,7 @@
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
-                    <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> Renew Contract</button>
+                    <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> <span id="updateContractSubmitText">Renew Contract</span></button>
                 </div>
             </form>
         </div>

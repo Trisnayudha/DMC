@@ -433,8 +433,8 @@
                                                  nggak relevan / kosong. --}}
                                             <div class="d-flex" style="gap:4px;">
                                                 {{-- Sudah renewed: tetap bisa lihat renewal form & riwayat follow-up,
-                                                     plus modal Renew Contract dalam mode lihat saja (isi dari kontrak
-                                                     yang sudah dikonfirmasi) supaya tidak tercipta kontrak dobel. --}}
+                                                     plus edit kontrak yang sudah dikonfirmasi (update record yang
+                                                     sama, bukan renew ulang) supaya tidak tercipta kontrak dobel. --}}
                                                 @if(in_array($fu, ['renewed', 'upgraded']))
                                                 <button class="btn btn-sm action-icon-btn followup-btn"
                                                     style="background:#f39c12;color:#fff;"
@@ -446,6 +446,7 @@
                                                 </button>
                                                 @php $cr = $er->followup_record ?? $er; @endphp
                                                 <button class="btn btn-sm btn-primary action-icon-btn view-contract-btn"
+                                                    data-renewal-id="{{ $cr->id }}"
                                                     data-sponsor-id="{{ $cr->sponsor_id }}"
                                                     data-renewal-year="{{ $cr->renewal_year }}"
                                                     data-contract-start="{{ $cr->contract_start }}"
@@ -461,7 +462,7 @@
                                                     data-invoice-sent-date="{{ $cr->invoice_sent_date ? $cr->invoice_sent_date->format('Y-m-d') : '' }}"
                                                     data-paid-date="{{ $cr->paid_date ? $cr->paid_date->format('Y-m-d') : '' }}"
                                                     data-notes="{{ $cr->notes }}"
-                                                    data-toggle="tooltip" title="View Confirmed Renewal">
+                                                    data-toggle="tooltip" title="Edit Confirmed Renewal">
                                                     <i class="fas fa-file-signature"></i>
                                                 </button>
                                                 @endif
