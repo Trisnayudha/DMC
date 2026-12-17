@@ -57,6 +57,7 @@ return [
         'sponsors' => ['Sponsors', 'Secretariat Team', 'sponsors', 'handshake', ['SponsorController', 'SponsorBenefitController', 'SponsorExportController', 'SponsorPhotosVideosActivityController', 'SocialMediaEngagementController', 'SponsorAddressController', 'SponsorAdvertisingController', 'SponsorRepresentativeController', 'SponsorCountRepresentativeController', 'SponsorContactDirectoryController', 'SponsorContractHistoryController', 'SponsorRenewalFormController', 'SponsorFollowupController', 'SponsorLogController']],
         'sponsor_annual_report' => ['Renewal Status', 'Secretariat Team', 'sponsors/annual-report', 'chart-bar', ['SponsorAnnualReportController']],
         'interviews' => ['Interview Schedule', 'Secretariat Team', 'interview-schedule/sponsor', 'microphone-alt', ['SponsorInterviewScheduleController']],
+        'sponsor_surveys' => ['Sponsor Survey', 'Secretariat Team', 'sponsor-surveys', 'poll', ['SponsorSurveyResponseController']],
         'scholarship' => ['Scholarship', 'Secretariat Team', 'scholarship', 'graduation-cap', ['ScholarshipController']],
         // Financial Team
         // FinanceReportController (menu Financial Reports) ikut izin payments — Finance sudah punya.
@@ -93,7 +94,7 @@ return [
         'Content' => ['news', 'news_categories', 'program', 'digital_editions', 'videos'],
         'Campaign & Communication' => ['advertisement', 'marketing_ads', 'emails', 'notifications', 'wa_campaign', 'wa_database', 'wa_template', 'wa_blasting', 'wa_sender'],
         'Analytics' => ['website_analytics'],
-        'Sponsor & Scholarship' => ['sponsors', 'interviews', 'scholarship'],
+        'Sponsor & Scholarship' => ['sponsors', 'sponsor_surveys', 'interviews', 'scholarship'],
         'Finance' => ['payments', 'finance_invoices', 'sponsor_annual_report'],
         'System' => ['edit_logs', 'quick_search', 'cms_users', 'users_log', 'ngrok'],
     ],
@@ -186,7 +187,7 @@ return [
         'member_team' => ['member_intake', 'members', 'member_followups', 'leads', 'event_registrants', 'inquiries', 'master_database', 'quick_search', 'company_database', 'event_conversions', 'mailchimp', 'events', 'partnership_events'],
         'event_team' => ['events', 'event_sponsors', 'event_categories', 'event_tickets', 'event_conferences', 'event_highlights', 'event_schedules', 'event_speakers', 'event_rundown', 'partnership_events', 'event_conversions', 'lucky_draw_items', 'lucky_draw_entries'],
         'marketing_team' => ['news', 'news_categories', 'program', 'digital_editions', 'videos', 'advertisement', 'marketing_ads', 'emails', 'notifications', 'wa_campaign', 'wa_database', 'wa_template', 'wa_blasting', 'wa_sender', 'website_analytics'],
-        'secretariat_team' => ['sponsors', 'sponsor_annual_report', 'scholarship'],
+        'secretariat_team' => ['sponsors', 'sponsor_annual_report', 'sponsor_surveys', 'scholarship'],
         'finance_team' => ['payments', 'finance_invoices', 'sponsor_annual_report'],
     ],
     'upload_modules' => ['news', 'program', 'digital_editions', 'videos', 'events', 'advertisement', 'marketing_ads', 'sponsors', 'membership'],
