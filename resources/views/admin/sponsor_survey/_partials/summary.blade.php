@@ -16,6 +16,9 @@
                 @foreach ($summary['questions'] as $question)
                     <div class="col-lg-6 mb-4">
                         <h6 class="mb-2" style="font-size:13px">Q{{ $question['number'] }}. {{ $question['label'] }}</h6>
+                        @if ($question['multi'])
+                            <p class="small text-muted mb-1">Share of {{ number_format($question['answered']) }} survey{{ $question['answered'] === 1 ? '' : 's' }} that included this question; one respondent can pick several.</p>
+                        @endif
                         <table class="table table-sm mb-0" style="font-size:12px">
                             <tbody>
                                 @foreach ($question['rows'] as $row)

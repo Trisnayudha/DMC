@@ -6,6 +6,7 @@ use App\Models\DmcSponsorSurvey;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\Rule;
 use Illuminate\Support\Str;
 
 /**
@@ -16,8 +17,9 @@ use Illuminate\Support\Str;
  * in_progress) keyed by that token, so a half-filled survey is backed up in the
  * database. Submitting turns that same row into status completed.
  *
- * Only columns that already exist are stored. Q4 (benefits_used) and Q7
- * (renewal_reason) have no column yet and are kept in localStorage only.
+ * Q4 (benefits_used) and Q7 (renewal_reason) need the 2026_12_22 migration;
+ * until it runs they are left out (kept in localStorage only) so saving and
+ * submitting keep working.
  */
 class SponsorSurveyDraftService
 {
@@ -25,9 +27,11 @@ class SponsorSurveyDraftService
     private const COOKIE_MINUTES = 60 * 24 * 60; // 60 days
 
     private const SHORT_TEXT = ['email', 'name', 'company', 'program_familiarity', 'branding_value', 'brand_visibility', 'team_support', 'renewal_interest'];
-    private const LONG_TEXT = ['improvement_suggestion'];
+    private const LONG_TEXT = ['improvement_suggestion', 'renewal_reason'];
+    private const NEW_COLUMNS = ['benefits_used', 'renewal_reason'];
 
     private static $enabled = null;
+    private static $newColumns = null;
 
     /**
      * Autosave needs the columns from the 2026_12_14 migration. Until it runs,
@@ -40,6 +44,26 @@ class SponsorSurveyDraftService
         }
 
         return self::$enabled;
+    }
+
+    /**
+     * Q4/Q7 columns exist (2026_12_22 migration has run).
+     */
+    public function storesNewAnswers(): bool
+    {
+        if (self::$newColumns === null) {
+            self::$newColumns = Schema::hasColumns('dmc_sponsor_surveys', self::NEW_COLUMNS);
+        }
+
+        return self::$newColumns;
+    }
+
+    /**
+     * Drop answers whose column does not exist yet.
+     */
+    public function storable(array $data): array
+    {
+        return $this->storesNewAnswers() ? $data : array_diff_key($data, array_flip(self::NEW_COLUMNS));
     }
 
     public function resolveToken(Request $request): string
@@ -84,6 +108,8 @@ class SponsorSurveyDraftService
         foreach (self::LONG_TEXT as $field) {
             $rules[$field] = 'nullable|string|max:5000';
         }
+        $rules['benefits_used'] = 'nullable|array';
+        $rules['benefits_used.*'] = ['string', Rule::in(DmcSponsorSurvey::BENEFIT_OPTIONS)];
 
         return $rules;
     }
@@ -104,7 +130,7 @@ class SponsorSurveyDraftService
 
         if (!$draft) {
             // Don't create empty rows for people who only opened the page
-            if (!array_filter($data, 'strlen') || DmcSponsorSurvey::where('draft_token', $token)->exists()) {
+            if (!$this->hasAnswers($data) || DmcSponsorSurvey::where('draft_token', $token)->exists()) {
                 return null;
             }
             $draft = new DmcSponsorSurvey();
@@ -112,7 +138,7 @@ class SponsorSurveyDraftService
             $draft->status = DmcSponsorSurvey::STATUS_IN_PROGRESS;
         }
 
-        $draft->fill($data);
+        $draft->fill($this->storable($data));
         $draft->last_step = max((int) $draft->last_step, (int) ($input['last_step'] ?? 1));
         $draft->save();
 
@@ -124,6 +150,8 @@ class SponsorSurveyDraftService
      */
     public function complete(?string $token, array $data): DmcSponsorSurvey
     {
+        $data = $this->storable($data);
+
         if (!$this->enabled()) {
             return DmcSponsorSurvey::create($data);
         }
@@ -148,12 +176,14 @@ class SponsorSurveyDraftService
         foreach (array_merge(self::SHORT_TEXT, self::LONG_TEXT) as $field) {
             $fields[$field] = (string) $draft->{$field};
         }
+        $fields['benefits_used'] = array_values((array) $draft->benefits_used);
 
         return ['fields' => $fields, 'last_step' => (int) $draft->last_step ?: 1];
     }
 
     /**
-     * All answer columns are NOT NULL, so an unanswered field is stored as ''.
+     * The original answer columns are NOT NULL, so an unanswered field is stored
+     * as ''. Q4 is a list of selected options (empty list = nothing selected).
      */
     private function normalize(array $input): array
     {
@@ -161,7 +191,19 @@ class SponsorSurveyDraftService
         foreach (array_merge(self::SHORT_TEXT, self::LONG_TEXT) as $field) {
             $data[$field] = trim((string) ($input[$field] ?? ''));
         }
+        $data['benefits_used'] = array_values(array_filter((array) ($input['benefits_used'] ?? []), 'strlen'));
 
         return $data;
+    }
+
+    private function hasAnswers(array $data): bool
+    {
+        foreach ($data as $value) {
+            if (is_array($value) ? count($value) : strlen($value)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

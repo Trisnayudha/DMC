@@ -22,6 +22,18 @@ class DmcSponsorSurvey extends Model
         'renewal_interest' => [6, 'Interest in renewing next year', ['Yes, Definitely', 'Likely', 'Unsure', 'Unlikely', 'No']],
     ];
 
+    /**
+     * Q4 (multi-select): which sponsorship benefits the company used.
+     */
+    public const BENEFIT_OPTIONS = [
+        'Article, Event Promotion, Press Release, or Company Announcement Published in DMC Email Newsletter',
+        'Job Vacancy Posting Published in DMC Email Newsletter',
+        'Complimentary Tickets for DMC Main Events',
+        'Goodie Bag Insertion / Gift or Souvenir Distribution for DMC Main Events & Event Partnerships',
+        'Digital Brochure or Product Catalogue Display for DMC Main Events & Event Partnerships',
+        'Company Standing Banner for DMC Main Events & Event Partnerships',
+    ];
+
     protected $table = 'dmc_sponsor_surveys';
 
     protected $fillable = [
@@ -31,13 +43,16 @@ class DmcSponsorSurvey extends Model
         'program_familiarity',
         'branding_value',
         'brand_visibility',
+        'benefits_used',
         'team_support',
         'renewal_interest',
+        'renewal_reason',
         'improvement_suggestion',
     ];
 
     protected $casts = [
         'completed_at' => 'datetime',
+        'benefits_used' => 'array',
     ];
 
     public function scopeCompleted($query)

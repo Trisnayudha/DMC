@@ -3,6 +3,10 @@
 @section('content')
 @php
     $questions = \App\Models\DmcSponsorSurvey::CHOICE_QUESTIONS;
+    // Q4 is a list; NULL = submitted before Q4 existed, [] = nothing selected
+    $benefits = $storesNewAnswers && is_array($response->benefits_used)
+        ? (count($response->benefits_used) ? '• ' . implode("\n• ", $response->benefits_used) : 'None selected')
+        : null;
     $sections = [
         'Respondent' => [
             'Name' => $response->name,
@@ -13,8 +17,10 @@
             'Q1. ' . $questions['program_familiarity'][1] => $response->program_familiarity,
             'Q2. ' . $questions['branding_value'][1] => $response->branding_value,
             'Q3. ' . $questions['brand_visibility'][1] => $response->brand_visibility,
+            'Q4. Sponsorship benefits utilized' => $benefits,
             'Q5. ' . $questions['team_support'][1] => $response->team_support,
             'Q6. ' . $questions['renewal_interest'][1] => $response->renewal_interest,
+            'Q7. Reasons for renewing / not renewing' => $storesNewAnswers ? $response->renewal_reason : null,
             'Q8. Suggestions for improvement' => $response->improvement_suggestion,
         ],
     ];
@@ -59,7 +65,9 @@
                 </dl></div>
             </div>
         @endforeach
-        <p class="small text-muted">Q4 (benefits used) and Q7 (renewal reason) are not stored yet.</p>
+        @unless ($storesNewAnswers)
+            <p class="small text-muted">Q4 and Q7 will show here once the 2026_12_22 migration has run.</p>
+        @endunless
     </div>
 </section></div>
 @endsection

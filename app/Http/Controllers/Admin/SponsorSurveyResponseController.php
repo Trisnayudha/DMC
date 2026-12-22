@@ -45,13 +45,16 @@ class SponsorSurveyResponseController extends Controller
             'status' => $status,
             'tracking' => $tracking,
             'statusCounts' => $statusCounts,
-            'summary' => $this->summary($completedQuery),
+            'summary' => $this->summary($completedQuery, $drafts->storesNewAnswers()),
         ]);
     }
 
-    public function show(DmcSponsorSurvey $sponsorSurvey)
+    public function show(DmcSponsorSurvey $sponsorSurvey, SponsorSurveyDraftService $drafts)
     {
-        return view('admin.sponsor_survey.show', ['response' => $sponsorSurvey]);
+        return view('admin.sponsor_survey.show', [
+            'response' => $sponsorSurvey,
+            'storesNewAnswers' => $drafts->storesNewAnswers(),
+        ]);
     }
 
     private function baseQuery(string $search, $year)
@@ -71,7 +74,7 @@ class SponsorSurveyResponseController extends Controller
      * Answer counts per single-choice question. Current options come first in
      * form order; any older option labels (2025 form) follow, marked as legacy.
      */
-    private function summary($completedQuery): array
+    private function summary($completedQuery, bool $withBenefits): array
     {
         $total = (clone $completedQuery)->count();
         $questions = [];
@@ -99,9 +102,46 @@ class SponsorSurveyResponseController extends Controller
             }
             $rows = array_values($rows);
 
-            $questions[] = ['number' => $number, 'label' => $label, 'rows' => $rows, 'answered' => array_sum(array_column($rows, 'total'))];
+            $questions[] = ['number' => $number, 'label' => $label, 'rows' => $rows, 'answered' => array_sum(array_column($rows, 'total')), 'multi' => false];
+        }
+
+        if ($withBenefits) {
+            $questions[] = $this->benefitsSummary($completedQuery);
+            usort($questions, function ($a, $b) { return $a['number'] <=> $b['number']; });
         }
 
         return ['total' => $total, 'questions' => $questions];
+    }
+
+    /**
+     * Q4 is multi-select, so each option is counted against the number of
+     * surveys that had the question (rows submitted before it existed are NULL).
+     * Percentages can add up to more than 100%.
+     */
+    private function benefitsSummary($completedQuery): array
+    {
+        $answers = (clone $completedQuery)->whereNotNull('benefits_used')->pluck('benefits_used');
+
+        $rows = [];
+        foreach (DmcSponsorSurvey::BENEFIT_OPTIONS as $option) {
+            $rows[$option] = ['answer' => $option, 'total' => 0, 'legacy' => false];
+        }
+        foreach ($answers as $selected) {
+            $selected = is_array($selected) ? $selected : json_decode((string) $selected, true);
+            foreach ((array) $selected as $option) {
+                if (!isset($rows[$option])) {
+                    $rows[$option] = ['answer' => $option, 'total' => 0, 'legacy' => true];
+                }
+                $rows[$option]['total']++;
+            }
+        }
+
+        return [
+            'number' => 4,
+            'label' => 'Sponsorship benefits utilized (select all that apply)',
+            'rows' => array_values($rows),
+            'answered' => $answers->count(),
+            'multi' => true,
+        ];
     }
 }

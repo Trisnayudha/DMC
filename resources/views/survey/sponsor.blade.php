@@ -255,19 +255,11 @@
                         'options' => ['Very Satisfied', 'Satisfied', 'Dissatisfied', 'Very Dissatisfied'],
                     ],
                     [
-                        // PREVIEW: not stored yet, no DB column
                         'name' => 'benefits_used',
                         'type' => 'checkbox',
                         'label' => 'Which of the following sponsorship benefits has your company utilized?',
                         'hint' => 'Select all that apply.',
-                        'options' => [
-                            'Article, Event Promotion, Press Release, or Company Announcement Published in DMC Email Newsletter',
-                            'Job Vacancy Posting Published in DMC Email Newsletter',
-                            'Complimentary Tickets for DMC Main Events',
-                            'Goodie Bag Insertion / Gift or Souvenir Distribution for DMC Main Events & Event Partnerships',
-                            'Digital Brochure or Product Catalogue Display for DMC Main Events & Event Partnerships',
-                            'Company Standing Banner for DMC Main Events & Event Partnerships',
-                        ],
+                        'options' => \App\Models\DmcSponsorSurvey::BENEFIT_OPTIONS,
                     ],
                     [
                         'name' => 'team_support',
@@ -282,7 +274,6 @@
                         'options' => ['Yes, Definitely', 'Likely', 'Unsure', 'Unlikely', 'No'],
                     ],
                     [
-                        // PREVIEW: not stored yet, no DB column
                         'name' => 'renewal_reason',
                         'type' => 'textarea',
                         'label' => 'What are the main reasons influencing your decision to renew or not renew your sponsorship?',
@@ -486,8 +477,7 @@
             });
 
             /* ---------- Autosave ----------
-               Every change goes to localStorage right away (all answers, Q4/Q7 included)
-               and is backed up anonymously to the database (status in_progress) via the
+               Every change goes to localStorage right away and is backed up anonymously to the database (status in_progress) via the
                cookie token, so a half-filled survey is never lost. */
             const DRAFT_URL = @json(route('survey.sponsor.draft'));
             const serverDraft = @json($draftState ?? null);
